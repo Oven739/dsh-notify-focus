@@ -71,7 +71,8 @@ frame 里没有 audit id，同时挂起多条审批时无法事后匹配。因�
   仍归浏览器，不走这条。
 - `userQuestions.ask()` **不 race signal**（`approval/request` 由 ApprovalService 自己 race）。
   所以 signal abort 时必须放弃 token **并让 waterfall 的 Promise 结算**（reject），
-  否则 `ask()` 会永远挂着。
+  否则 `ask()` 会永远挂着。同理，park 超过 `decisionTtlMs` 还没人答时，必须放弃 token
+  并 `next()` 把卡片交还浏览器 —— 不能只删 registry 条目而把 `settled` 留成 pending。
 - `notifyOnApproval` 为假时不 park、不 toast；`buttonsEnabled: false` 时不 park，
   但仍发一条无按钮 toast（这条路径没有 `approval/asked` 审计事件可兜底）。
 

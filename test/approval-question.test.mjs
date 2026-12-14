@@ -170,6 +170,7 @@ const makeHandler = (overrides = {}) => {
     notifyOnApproval: true,
     appName: "DeepSeek Harness",
     locale: "zh",
+    decisionTtlMs: 600_000,
     ...overrides.cfg,
   };
   const handle = createApprovalQuestionHandler({
@@ -257,6 +258,23 @@ test("an aborted request is dropped instead of waiting forever", async () => {
   ac.abort();
   await assert.rejects(pending);
   assert.equal(h.registry.size, 0, "the parked token is abandoned");
+});
+
+test("an unanswered question is handed back to the browser after the decision TTL", async () => {
+  const h = makeHandler({ cfg: { decisionTtlMs: 20 } });
+  const pending = h.handle(requestWith(appAccess()), h.next);
+  assert.equal(h.registry.size, 1, "parked first");
+  const token = h.state.toasts[0].opts.token;
+
+  const TIMEOUT = Symbol("timeout");
+  const result = await Promise.race([
+    pending,
+    new Promise((resolve) => setTimeout(() => resolve(TIMEOUT), 500)),
+  ]);
+  assert.notEqual(result, TIMEOUT, "an expired park must not leave the waterfall pending forever");
+  assert.equal(h.state.nextCalls, 1, "expiry hands the prompt back downstream (the browser card)");
+  assert.equal(h.registry.size, 0, "the expired entry is gone");
+  assert.equal(h.registry.settle(token, VERDICTS.allow), false, "a stale toast click cannot answer after expiry");
 });
 
 test("disabled notifications do not park the prompt", async () => {
