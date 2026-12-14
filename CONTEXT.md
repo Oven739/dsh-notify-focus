@@ -155,6 +155,8 @@ ctx.webServer.register({
 
 需要 `export const inject = ["connection", "webServer"]`。所有官方 HTTP 路由插件（open-in-app、client-hmr、client-modules）用的都是这个。
 
+**必须用 `ctx.effect` 接住 `register()` 返回的 disposer**：`register` 对同一 `(kind, path)` 重复注册会抛错（`webserver: duplicate exact route ...`）。只裸调用、不登记清理的话，热重载后的新实例第一个 `register` 就抛错，catch 把后面的路由全部跳过——包括喂 `isOnScreen()` 的 `/api/dsh-notify/active-session`。于是新实例的 `mainViewReportedAt` 恒为 0、`isOnScreen()` 恒 false，**即使你就看着当前会话，审批 toast 也照样弹**（2026-12-14 实测：22:47:42 插件 reload 后 `jump-routes-unavailable`，之后所有 toast 的 `onScreen=False` 而 main-view 实际就是该会话）。写法：`webCtx.effect(() => webCtx.webServer.register({ ... }), "dsh-notify: ... route")`。修复后仍需完整重启宿主：修复前那次 reload 遗留的旧路由没有 disposer，是清不掉的。
+
 ### 认证分两侧，各用各的凭据
 
 | 方向 | 通道 | 凭据 |
