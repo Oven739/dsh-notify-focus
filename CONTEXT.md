@@ -56,12 +56,33 @@ frame 里没有 audit id，同时挂起多条审批时无法事后匹配。因�
 
 先到先得：浏览器先答，我们收到 cancel，必须清掉对应 token；我们先答，浏览器的卡会被撤。两条路径都要接受「自己这方已经失效」是正常结果，不是错误。
 
+### 6. Computer Use 审批走 `user-questions/request`，不是 `approval/request`（DSH 0.3.0-rc.2）
+
+`dsh-cua` 的应用授权（`cua-app-access`）与系统键鼠授权（`cua-system-input`）由
+`userQuestions.ask()` 提出：**只有一题**，`intent.kind === 'approval'`
+（`dsh-cua/src/application-access.ts` / `src/system-input.ts`）。
+
+- `intent.approve` / `intent.reject` 是**选项标签本身**，必须原样作为 `selected` 回填：
+  `{ answers: [{ id, selected: [intent.approve | intent.reject] }] }`——不是 `allowed-once`，
+  也不能用 toast 的按钮文案（「允许一次」）去答。
+- 它同样在串行 waterfall 上：park 之后浏览器收不到卡片。所以沿用同一套判定：
+  同会话在屏 → `next()`；否则 park + 带按钮 toast（`lib/approval-question.mjs`）。
+- 只接 `intent.kind === 'approval'`。普通 `ask_user_question`（无 intent）与 `plan-review`
+  仍归浏览器，不走这条。
+- `userQuestions.ask()` **不 race signal**（`approval/request` 由 ApprovalService 自己 race）。
+  所以 signal abort 时必须放弃 token **并让 waterfall 的 Promise 结算**（reject），
+  否则 `ask()` 会永远挂着。同理，park 超过 `decisionTtlMs` 还没人答时，必须放弃 token
+  并 `next()` 把卡片交还浏览器 —— 不能只删 registry 条目而把 `settled` 留成 pending。
+- `notifyOnApproval` 为假时不 park、不 toast；`buttonsEnabled: false` 时不 park，
+  但仍发一条无按钮 toast（这条路径没有 `approval/asked` 审计事件可兜底）。
+
 ## 通道与值域
 
 | 场景 | 事件 | 结论值 |
 |---|---|---|
 | 审批 | `approval/request` | `allowed-once` / `rejected` |
 | 提问（活着） | `user-questions/request` | 结构化 answer batch |
+| Computer Use 审批 | `user-questions/request`（`intent.kind === 'approval'`） | `{ answers: [{ id, selected: [intent.approve 或 intent.reject] }] }` |
 
 ## 协议形状
 

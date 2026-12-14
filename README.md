@@ -72,6 +72,7 @@
 
 - **任务完成提醒**：监听会话 `turn/end` 事件，任务完成 / 出错 / 输出超限时立即弹窗，标题自动使用会话标题，正文显示原因与轮次；
 - **权限审批提醒**：监听 `approval/asked` 事件，有操作等待你的审批时立即提醒；会话审批策略为 `never` 时自动跳过（此时没有东西在等你）；
+- **Computer Use 审批提醒**：DSH 的电脑操作授权弹窗（应用授权 `cua-app-access`、系统键鼠授权 `cua-system-input`）走 `user-questions/request` 且 `intent.kind === 'approval'`；插件同样以带按钮的 toast 提醒并可直接允许/拒绝，宿主在前台且该会话在屏时仍交给浏览器卡片；
 - **提问确认提醒**：Agent 调用 `ask_user_question` 向你提问时提醒；本部署下所有工具都经 `run_code` 调用，插件会扫描 `run_code` 程序源码中的 `tools.ask_user_question(` 调用并提取问题文本；
 - **防打扰**：默认忽略子代理（subagent）会话，只提醒主会话；
 - **零依赖**：通知通过 Windows PowerShell 5.1 的 WinRT Toast API 发送，自动注册 HKCU 的 AppUserModelId（无需管理员权限）；
@@ -183,6 +184,7 @@ toast 文案取自内置语言包，由 `locale` 选择。默认 `zh`，因此�
 | 任务完成 | `turn/end` | 「任务已完成（第 N 轮）」 |
 | 任务出错 / 超限 | `turn/end` | 「任务出错」/「输出达到 token 上限」 |
 | 等待审批 | `approval/asked` | 「DeepSeek Harness · 需要审批 / 工具 pwsh：…」 |
+| Computer Use 审批 | `user-questions/request`（`intent.kind = approval`） | 「DeepSeek Harness · 需要审批 / Notepad：允许智能体自动操作此应用吗？」 |
 | 等待回答 | `tool/call`（含 run_code 检测） | 「DeepSeek Harness · 需要回答 / 是否继续？」 |
 
 ## 🔗 点击通知跳转 / Click to Open
